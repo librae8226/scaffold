@@ -1,39 +1,55 @@
 # 全栈脚手架
 
-通用的前后台系统脚手架，包含：
-- 后端 API (FastAPI + SQLAlchemy + PostgreSQL)
-- 管理后台前端 (React + TypeScript + Vite)
-- 用户前台前端 (React + TypeScript + Vite)
-- Docker 部署支持
+通用前后台全栈脚手架，包含：
+
+- **后端 API** — FastAPI + SQLAlchemy 2.0 (async) + PostgreSQL
+- **管理后台** — React + TypeScript + Vite（前台服务，监听 0.0.0.0）
+- **用户前台** — React + TypeScript + Vite（前台服务，监听 0.0.0.0）
+- **Docker Compose** 一键启动
+
+## 端口规划
+
+| 服务 | 主机绑定 | 说明 |
+|------|----------|------|
+| 管理后台 | `0.0.0.0:5173` | 所有网卡可访问 |
+| 用户前台 | `0.0.0.0:5174` | 所有网卡可访问 |
+| 后端 API | `127.0.0.1:8000` | 仅本机 localhost 访问（含 Swagger 文档） |
+| PostgreSQL | 不暴露主机端口 | 仅 Docker 内网访问 |
+
+> 如需从外部访问后端 API，在 `.env` 中调整 docker-compose 端口绑定，或在前置 Nginx 中反代。
 
 ## 快速开始
 
-### 1. 克隆后初始化
+### 1. 初始化
 
 ```bash
-cd scaffold
-
 # 复制环境配置
 cp .env.example .env
 
-# 启动所有服务
-docker compose up -d
-
-# 运行数据库迁移
-docker compose exec backend alembic upgrade head
-
-# 初始化管理员账号
-docker compose exec backend python -m scripts.seed
+# 按需修改 .env（至少替换 SECRET_KEY）
+# python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-### 2. 访问服务
+### 2. 启动服务
 
-| 服务 | 地址 | 说明 |
-|------|------|------|
-| 管理后台 | http://localhost:55173 | 管理员账号: admin@example.com / admin123 |
-| 用户前台 | http://localhost:55174 | 使用管理员账号登录 |
-| API 文档 | http://localhost:58000/docs | Swagger UI |
-| 后端 API | http://localhost:58000 | REST API |
+```bash
+make up
+
+# 初次运行：建表 + 初始化管理员
+make migrate
+make seed
+```
+
+### 3. 访问地址
+
+| 服务 | 地址 |
+|------|------|
+| 管理后台 | http://localhost:5173 |
+| 用户前台 | http://localhost:5174 |
+| API 文档 (Swagger) | http://localhost:8000/docs |
+| 健康检查 | http://localhost:8000/health |
+
+默认管理员账号：`admin@example.com` / `admin123`（首次登录后请修改）
 
 ## 项目结构
 
@@ -41,135 +57,113 @@ docker compose exec backend python -m scripts.seed
 scaffold/
 ├── backend/                 # 后端服务 (FastAPI)
 │   ├── app/
-│   │   ├── api/            # API 路由
-│   │   ├── core/           # 核心配置、数据库、安全
-│   │   ├── models/         # SQLAlchemy 模型
-│   │   └── main.py         # 应用入口
+│   │   ├── api/            # 路由层 (auth.py, users.py, deps.py)
+│   │   ├── core/           # 配置、数据库连接、JWT 安全
+│   │   ├── models/         # SQLAlchemy ORM 模型
+│   │   └── main.py         # FastAPI 应用入口 + 中间件
 │   ├── alembic/            # 数据库迁移
-│   ├── scripts/            # 脚本工具
+│   ├── scripts/            # 工具脚本 (seed.py)
+│   ├── pyproject.toml      # Python 依赖
 │   └── Dockerfile
 ├── frontend-admin/          # 管理后台 (React)
 │   ├── src/
-│   │   ├── api/            # API 客户端
-│   │   ├── components/     # 组件
-│   │   ├── pages/          # 页面
-│   │   ├── stores/         # 状态管理 (Zustand)
+│   │   ├── api/            # Axios 客户端
+│   │   ├── components/     # 公共组件
+│   │   ├── pages/          # 页面组件
+│   │   ├── stores/         # Zustand 状态
 │   │   └── types/          # TypeScript 类型
+│   ├── vite.config.ts
 │   └── Dockerfile
 ├── frontend-portal/         # 用户前台 (React)
-│   ├── src/
-│   │   └── ...
-│   └── Dockerfile
-├── docker-compose.yml       # Docker Compose 配置
-├── Makefile                # 常用命令
-└── .env.example            # 环境变量示例
+│   └── ...                 # 同 frontend-admin 结构
+├── docker-compose.yml
+├── Makefile
+├── .env.example
+└── CLAUDE.md               # AI 开发指南
 ```
 
 ## 常用命令
 
 ```bash
-# 使用 Makefile
-make up          # 启动所有服务
-make down        # 停止所有服务
-make restart     # 重启服务
-make logs        # 查看日志
-make migrate     # 运行数据库迁移
-make seed        # 初始化数据
-make test        # 运行测试
-make clean       # 清理容器和数据
-
-# 直接操作 Docker
-
-docker compose up -d              # 后台启动
-docker compose down               # 停止
-docker compose restart backend    # 重启后端
-docker compose logs -f backend    # 查看后端日志
+make up             # 启动所有服务
+make down           # 停止所有服务
+make restart        # 重启服务
+make build          # 重新构建镜像
+make logs           # 查看实时日志
+make migrate        # 运行数据库迁移
+make seed           # 初始化管理员账号
+make test           # 运行后端测试
+make clean          # 清理容器、卷、本地依赖
+make shell-backend  # 进入后端容器 shell
 ```
 
 ## 开发指南
 
-### 后端开发
+### 后端本地开发
 
 ```bash
 cd backend
-
-# 创建虚拟环境
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
-
-# 安装依赖
+source .venv/bin/activate
 pip install -e ".[dev]"
+
+# 需要先启动 postgres 容器
+docker compose up -d postgres
 
 # 运行开发服务器
 uvicorn app.main:app --reload
 
-# 创建数据库迁移
-alembic revision --autogenerate -m "migration message"
+# 创建迁移
+alembic revision --autogenerate -m "add xxx table"
 alembic upgrade head
 ```
 
-### 前端开发
+### 前端本地开发
 
 ```bash
 cd frontend-admin  # 或 frontend-portal
-
-# 安装依赖
 npm install
-
-# 启动开发服务器
-npm run dev
-
-# 构建
-npm run build
+npm run dev        # 默认监听 0.0.0.0
 ```
 
-## 技术栈
+### 添加新 API 模块
 
-### 后端
-- **FastAPI**: 高性能 Web 框架
-- **SQLAlchemy 2.0**: ORM (异步支持)
-- **PostgreSQL**: 数据库
-- **Alembic**: 数据库迁移
-- **Pydantic**: 数据验证
-- **JWT**: 身份认证
-- **bcrypt**: 密码哈希
-
-### 前端
-- **React 18**: UI 框架
-- **TypeScript**: 类型安全
-- **Vite**: 构建工具
-- **React Router**: 路由
-- **TanStack Query**: 数据获取
-- **Zustand**: 状态管理
-- **Axios**: HTTP 客户端
-
-## 扩展指南
-
-### 添加新 API 端点
-
-1. 在 `backend/app/models/` 创建模型
-2. 在 `backend/app/api/` 创建路由
-3. 在 `backend/app/main.py` 注册路由
-4. 生成并运行数据库迁移
+1. `backend/app/models/` — 新建 SQLAlchemy 模型
+2. `backend/app/models/__init__.py` — 导出新模型
+3. `backend/app/api/` — 新建路由文件
+4. `backend/app/main.py` — 注册路由 (`app.include_router(...)`)
+5. 生成并运行迁移
 
 ### 添加前端页面
 
-1. 在 `frontend-xxx/src/pages/` 创建页面组件
-2. 在 `frontend-xxx/src/App.tsx` 添加路由
-3. 在 `frontend-xxx/src/api/client.ts` 添加 API 调用
+1. `frontend-xxx/src/pages/` — 新建页面组件
+2. `frontend-xxx/src/App.tsx` — 添加路由
+3. `frontend-xxx/src/api/client.ts` — 添加 API 调用函数
 
-## 生产部署
+## 技术栈
 
-1. 修改 `.env` 中的配置
-2. 设置强密码的 `SECRET_KEY`
-3. 使用生产级数据库
-4. 配置反向代理 (nginx)
-5. 启用 HTTPS
+| 层 | 技术 |
+|----|------|
+| 后端框架 | FastAPI 0.115+ |
+| ORM | SQLAlchemy 2.0 (asyncio) |
+| 数据库 | PostgreSQL 16 |
+| 迁移 | Alembic |
+| 认证 | JWT (python-jose) + bcrypt |
+| 前端框架 | React 18 + TypeScript |
+| 构建工具 | Vite 6 |
+| 路由 | React Router 7 |
+| 数据获取 | TanStack Query 5 |
+| 状态管理 | Zustand 5 |
+| HTTP 客户端 | Axios |
 
-```bash
-# 生产构建
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-```
+## 生产部署注意事项
+
+1. 在 `.env` 中设置强 `SECRET_KEY`
+2. 修改 `ENVIRONMENT=production`
+3. 设置 `ALLOWED_ORIGINS` 为实际域名
+4. 修改默认数据库密码 `DB_PASSWORD`
+5. 前置 Nginx 做反代 + HTTPS
+6. 考虑将后端也通过 Nginx 暴露，而非直接映射主机端口
 
 ## License
 

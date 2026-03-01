@@ -1,58 +1,56 @@
 """
 Seed script for initial data.
-Run: python -m scripts.seed
+Run: docker compose exec backend python -m scripts.seed
+
+Default admin credentials (change after first login):
+  email:    admin@example.com
+  password: admin123
 """
 import asyncio
 import os
 
-import asyncpg
-from passlib.context import CryptContext
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+from app.core.security import get_password_hash
 
-DB_URL = os.environ.get(
+DATABASE_URL = os.environ.get(
     "DATABASE_URL",
     "postgresql+asyncpg://app:app_secret@localhost:5432/appdb",
 )
 
-
-def get_dsn(url: str) -> str:
-    """Convert SQLAlchemy URL to asyncpg DSN."""
-    # postgresql+asyncpg://user:pass@host:port/db -> postgresql://user:pass@host:port/db
-    return url.replace("+asyncpg", "")
+ADMIN_EMAIL = os.environ.get("SEED_ADMIN_EMAIL", "admin@example.com")
+ADMIN_PASSWORD = os.environ.get("SEED_ADMIN_PASSWORD", "admin123")
+ADMIN_NAME = os.environ.get("SEED_ADMIN_NAME", "Administrator")
 
 
-async def seed():
-    dsn = get_dsn(DB_URL)
-    conn = await asyncpg.connect(dsn)
+async def seed() -> None:
+    # Import here so models are registered before engine is used
+    from app.models import User  # noqa: F401
 
-    # Create admin user
-    admin_email = "admin@example.com"
-    admin_password = "admin123"
-    password_hash = pwd_context.hash(admin_password)
+    engine = create_async_engine(DATABASE_URL, echo=False)
+    SessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
-    existing = await conn.fetchrow(
-        "SELECT id FROM users WHERE email = $1",
-        admin_email,
-    )
+    async with SessionLocal() as db:
+        result = await db.execute(select(User).where(User.email == ADMIN_EMAIL))
+        existing = result.scalar_one_or_none()
 
-    if existing:
-        print(f"Admin user already exists: {admin_email}")
-    else:
-        await conn.execute(
-            """
-            INSERT INTO users (email, password_hash, name, role, is_active)
-            VALUES ($1, $2, $3, $4, $5)
-            """,
-            admin_email,
-            password_hash,
-            "Administrator",
-            1,  # admin role
-            True,
-        )
-        print(f"Created admin user: {admin_email} / {admin_password}")
+        if existing:
+            print(f"Admin user already exists: {ADMIN_EMAIL}")
+        else:
+            admin = User(
+                email=ADMIN_EMAIL,
+                password_hash=get_password_hash(ADMIN_PASSWORD),
+                name=ADMIN_NAME,
+                role=1,
+                is_active=True,
+            )
+            db.add(admin)
+            await db.commit()
+            print(f"Created admin user: {ADMIN_EMAIL}")
+            print("IMPORTANT: Change the default password after first login.")
 
-    await conn.close()
+    await engine.dispose()
     print("Seed completed.")
 
 
