@@ -25,16 +25,18 @@ services:
       SECRET_KEY: ${SECRET_KEY:-your-secret-key-here}
       ENVIRONMENT: ${ENVIRONMENT:-development}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-10080}
+      BACKEND_PORT: ${BACKEND_PORT:-8000}
     volumes:
       - ./backend:/app
       - /app/.venv
-    # backend only accessible within docker network; API doc access via localhost:8000 from host
+    # backend bound to 127.0.0.1 — only localhost accessible; expose via Nginx for external access
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${BACKEND_PORT:-8000}:${BACKEND_PORT:-8000}"
     depends_on:
       postgres:
         condition: service_healthy
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    command: uvicorn app.main:app --host 0.0.0.0 --port ${BACKEND_PORT:-8000} --reload
 
   frontend-admin:
     build:
@@ -42,12 +44,13 @@ services:
       dockerfile: Dockerfile
     environment:
       VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000/api/v1}
+      ADMIN_PORT: ${ADMIN_PORT:-5173}
     volumes:
       - ./frontend-admin:/app
       - /app/node_modules
     ports:
-      - "0.0.0.0:${ADMIN_PORT:-5173}:5173"
-    command: npm run dev -- --host 0.0.0.0
+      - "0.0.0.0:${ADMIN_PORT:-5173}:${ADMIN_PORT:-5173}"
+    command: npm run dev -- --host 0.0.0.0 --port ${ADMIN_PORT:-5173}
 
   frontend-portal:
     build:
@@ -55,12 +58,13 @@ services:
       dockerfile: Dockerfile
     environment:
       VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000/api/v1}
+      PORTAL_PORT: ${PORTAL_PORT:-5174}
     volumes:
       - ./frontend-portal:/app
       - /app/node_modules
     ports:
-      - "0.0.0.0:${PORTAL_PORT:-5174}:5174"
-    command: npm run dev -- --host 0.0.0.0
+      - "0.0.0.0:${PORTAL_PORT:-5174}:${PORTAL_PORT:-5174}"
+    command: npm run dev -- --host 0.0.0.0 --port ${PORTAL_PORT:-5174}
 
 volumes:
   postgres_data:

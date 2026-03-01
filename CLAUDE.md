@@ -88,17 +88,21 @@ make restart  # 重启（不重建）
 
 ## 环境变量（`.env`）
 
+所有配置集中在项目根目录的 `.env`（模板：`.env.example`），docker-compose 和 Vite 均从此文件读取。
+
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
+| `ADMIN_PORT` | 管理后台端口（0.0.0.0） | `5173` |
+| `PORTAL_PORT` | 用户前台端口（0.0.0.0） | `5174` |
+| `BACKEND_PORT` | 后端 API 端口（127.0.0.1） | `8000` |
 | `DB_USER` | 数据库用户 | `app` |
 | `DB_PASSWORD` | 数据库密码 | `app_secret` |
 | `DB_NAME` | 数据库名 | `appdb` |
-| `SECRET_KEY` | JWT 签名密钥 | ⚠️ 必须修改 |
 | `ENVIRONMENT` | `development` / `production` | `development` |
-| `ADMIN_PORT` | 管理后台端口 | `5173` |
-| `PORTAL_PORT` | 用户前台端口 | `5174` |
-| `VITE_API_BASE_URL` | 前端 axios baseURL | `http://localhost:8000/api/v1` |
+| `SECRET_KEY` | JWT 签名密钥 | ⚠️ 必须修改 |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Token 有效期（分钟） | `10080`（7天） |
 | `ALLOWED_ORIGINS` | 生产环境 CORS 白名单（逗号分隔） | 空 |
+| `VITE_API_BASE_URL` | 浏览器请求后端的地址 | `http://localhost:8000/api/v1` |
 | `SEED_ADMIN_EMAIL` | seed 管理员邮箱 | `admin@example.com` |
 | `SEED_ADMIN_PASSWORD` | seed 管理员密码 | `admin123` |
 

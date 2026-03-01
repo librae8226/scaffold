@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+asyncpg://app:app_secret@localhost:5432/appdb"
     SECRET_KEY: str = "your-secret-key-here"
     ENVIRONMENT: str = "development"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 10080  # 7 days
     # Comma-separated list of allowed CORS origins for production.
     # Example: "https://app.example.com,https://admin.example.com"
     ALLOWED_ORIGINS: str = ""
